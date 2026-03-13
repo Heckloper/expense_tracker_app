@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wallet | Expense Tracker</title>
+    <style>
+        :root {
+            --ios-blue: #007aff;
+            --ios-green: #34c759;
+            --ios-red: #ff3b30;
+            --ios-gray: #8e8e93;
+            --glass-bg: rgba(255, 255, 255, 0.8);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #f2f2f7;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #1c1c1e;
+        }
+
+        .wallet-window {
+            width: 400px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        /* HEADER / BALANCE CARD */
+        .balance-card {
+            background: linear-gradient(180deg, #1c1c1e 0%, #3a3a3c 100%);
+            color: white;
+            padding: 30px 24px;
+            text-align: center;
+        }
+
+        .balance-card small {
+            opacity: 0.6;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .balance-card h1 {
+            font-size: 42px;
+            font-weight: 700;
+            margin-top: 5px;
+        }
+
+        /* INPUT SECTION */
+        .input-form {
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: rgba(255,255,255,0.5);
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .row { display: flex; gap: 10px; }
+
+        input, select {
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #d1d1d6;
+            background: white;
+            font-size: 15px;
+            outline: none;
+            transition: 0.2s;
+        }
+
+        input:focus { border-color: var(--ios-blue); }
+
+        #desc { flex: 2; }
+        #amount { flex: 1; }
+
+        .add-btn {
+            background: var(--ios-blue);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .add-btn:active { opacity: 0.7; }
+
+        /* TRANSACTION LIST */
+        .history-label {
+            padding: 15px 24px 5px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--ios-gray);
+            text-transform: uppercase;
+        }
+
+        .transaction-list {
+            list-style: none;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            border-bottom: 0.5px solid rgba(0,0,0,0.05);
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .item-info strong {
+            display: block;
+            font-size: 16px;
+        }
+
+        .item-info small {
+            color: var(--ios-blue);
+            font-weight: 600;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        .item-amt {
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .neg { color: var(--ios-red); }
+        .pos { color: var(--ios-green); }
+
+        .del-tx {
+            margin-left: 15px;
+            color: #d1d1d6;
+            cursor: pointer;
+            font-size: 18px;
+            transition: color 0.2s;
+        }
+
+        .del-tx:hover { color: var(--ios-red); }
+
+        /* SCROLLBAR */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #d1d1d6; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="wallet-window">
+        <div class="balance-card">
+            <small>Current Balance</small>
+            <h1 id="total-balance">$0.00</h1>
+        </div>
+
+        <div class="input-form">
+            <input type="text" id="desc" placeholder="Merchant or Item" autocomplete="off">
+            <div class="row">
+                <input type="number" id="amount" placeholder="Amount">
+                <select id="category">
+                    <option value="Food">🍔 Food</option>
+                    <option value="Shopping">🛍️ Shopping</option>
+                    <option value="Transport">🚗 Transport</option>
+                    <option value="Bills">🧾 Bills</option>
+                    <option value="Income">💰 Income</option>
+                </select>
+            </div>
+            <button class="add-btn" id="save-btn">Add Transaction</button>
+        </div>
+
+        <div class="history-label">Recent Transactions</div>
+        <ul class="transaction-list" id="tx-list">
+            </ul>
+    </div>
+
+    <script>
+        const balanceEl = document.getElementById('total-balance');
+        const listEl = document.getElementById('tx-list');
+        const descInput = document.getElementById('desc');
+        const amtInput = document.getElementById('amount');
+        const catInput = document.getElementById('category');
+        const saveBtn = document.getElementById('save-btn');
+
+        let transactions = JSON.parse(localStorage.getItem('apple_wallet_data')) || [];
+
+        function updateUI() {
+            listEl.innerHTML = '';
+            let total = 0;
+
+            transactions.forEach((tx, index) => {
+                const isIncome = tx.category === "Income";
+                const amount = parseFloat(tx.amount);
+                total += isIncome ? amount : -amount;
+
+                const li = document.createElement('li');
+                li.className = 'item';
+                li.innerHTML = `
+                    <div class="item-info">
+                        <strong>${tx.desc}</strong>
+                        <small>${tx.category}</small>
+                    </div>
+                    <div style="display:flex; align-items:center;">
+                        <span class="item-amt ${isIncome ? 'pos' : 'neg'}">
+                            ${isIncome ? '+' : '-'}$${Math.abs(amount).toFixed(2)}
+                        </span>
+                        <span class="del-tx" onclick="deleteTx(${index})">×</span>
+                    </div>
+                `;
+                listEl.appendChild(li);
+            });
+
+            balanceEl.innerText = `$${total.toFixed(2)}`;
+            localStorage.setItem('apple_wallet_data', JSON.stringify(transactions));
+        }
+
+        saveBtn.onclick = () => {
+            const desc = descInput.value.trim();
+            const amt = amtInput.value;
+            const cat = catInput.value;
+
+            if (desc && amt) {
+                transactions.unshift({ desc, amount: amt, category: cat });
+                descInput.value = '';
+                amtInput.value = '';
+                updateUI();
+            }
+        };
+
+        window.deleteTx = (index) => {
+            transactions.splice(index, 1);
+            updateUI();
+        };
+
+        // Initial Load
+        updateUI();
+    </script>
+</body>
+</html>
